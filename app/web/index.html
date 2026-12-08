@@ -157,6 +157,48 @@
     border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   a.link { color: var(--brand-dark); }
+
+  /* ---- startup directory rehearsal ---- */
+  .rh-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 0 16px; }
+  @media (max-width: 760px) { .rh-grid { grid-template-columns: 1fr; } }
+  select.rh-select, .rh-steps input, .rh-steps select {
+    width: 100%; font-size: 13px; padding: 7px 8px; border: 1px solid #b9c4dc;
+    border-radius: 8px; background: #fafbfe; color: var(--ink); font-family: var(--mono);
+  }
+  .rh-btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 4px; }
+  table.rh-steps { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; }
+  table.rh-steps th, table.rh-steps td { padding: 5px 4px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+  table.rh-steps th { color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .rh-steps td.idx { color: var(--muted); font-family: var(--mono); width: 26px; }
+  .rh-icon-btn {
+    border: 1px solid var(--line); background: #f0f3fa; color: var(--muted); border-radius: 7px;
+    cursor: pointer; font-size: 12px; padding: 3px 8px; margin-right: 4px;
+  }
+  .rh-icon-btn:hover { background: #e2e9f8; color: var(--ink); }
+  .rh-step-block { border: 1px solid var(--line); border-radius: 10px; margin: 10px 0; overflow: hidden; }
+  .rh-step-head { padding: 8px 12px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .rh-step-head.ok { background: var(--ok-soft); }
+  .rh-step-head.bad { background: var(--err-soft); }
+  .rh-step-head .op { font-weight: 800; }
+  table.rh-levels { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.rh-levels th, table.rh-levels td { padding: 5px 10px; border-top: 1px solid var(--line); text-align: left; }
+  table.rh-levels th { color: var(--muted); font-size: 11.5px; font-weight: 600; background: #f7f9fd; }
+  .lv-ok { color: var(--ok); font-weight: 700; }
+  .lv-bad { color: var(--err); font-weight: 700; }
+  .rh-created { border-top: 1px dashed var(--line); padding: 8px 12px; font-size: 12.5px; background: #fbf7ec; }
+  .rh-created pre, .rh-acl-pre {
+    background: #0f1b3d; color: #cdd9ff; border-radius: 8px; padding: 8px 10px;
+    font-family: var(--mono); font-size: 11.5px; overflow-x: auto; margin: 6px 0 2px; white-space: pre;
+  }
+  .rh-fail-box {
+    background: #fff; border: 1px solid #f0c9c4; border-left: 4px solid var(--err);
+    border-radius: 8px; padding: 10px 12px; margin: 10px 0; font-size: 13px;
+  }
+  .rh-banner { border-radius: 10px; padding: 10px 14px; font-weight: 700; font-size: 14px; margin-bottom: 8px; }
+  .rh-banner.ok { background: var(--ok-soft); color: var(--ok); }
+  .rh-banner.bad { background: var(--err-soft); color: var(--err); }
+  .tag-setgid { background: #7c5cd6; color: #fff; font-size: 11px; padding: 1px 7px; border-radius: 999px; margin-left: 6px; }
+  .tag-acl { background: #0f6fb8; color: #fff; font-size: 11px; padding: 1px 7px; border-radius: 999px; margin-left: 6px; }
 </style>
 </head>
 <body>
@@ -239,7 +281,7 @@
         <span class="pill">GID 100002→300002</span>
         <span class="pill">拒绝样例：999999 无映射</span>
       </div>
-      <p class="note">建议顺序：先点「成功样例」，再点「拒绝样例」，然后在下方历史里确认最新包仍是成功结果、旧包始终可取。</p>
+      <p class="note">建议顺序：先点「成功样例」，再点「拒绝样例」，然后在下方历史里确认最新包仍是成功结果、旧包始终可取。想预演挂载后的目录操作，可用下方「启动目录操作演练」里的演练样例包。</p>
 
       <div id="job-panel" class="panel" aria-live="polite">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
@@ -272,17 +314,51 @@
 
   <section class="card" style="margin-top:20px">
     <h2>已发布的迁移包</h2>
-    <p class="sub">每个成功任务都保留独立的 <code>&lt;job_id&gt;.tar.gz</code>；<code>latest.tar.gz</code> 只在新包整包就绪后原子替换。</p>
+    <p class="sub">每个成功任务都保留独立的 <code>&lt;job_id&gt;.tar.gz</code>；<code>latest.tar.gz</code> 只在新包整包就绪后原子替换。点「演练」可直接把该包送入下方启动目录操作演练。</p>
     <div style="overflow-x:auto">
       <table class="history">
         <thead>
-          <tr><th>发布时间</th><th>来源</th><th>大小</th><th>成员/ACL</th><th>任务</th><th>下载</th></tr>
+          <tr><th>发布时间</th><th>来源</th><th>大小</th><th>成员/ACL</th><th>任务</th><th>下载</th><th>演练</th></tr>
         </thead>
         <tbody id="packages-body">
-          <tr><td colspan="6" class="empty">还没有成功转换的包。上传归档或点击上方成功样例。</td></tr>
+          <tr><td colspan="7" class="empty">还没有成功转换的包。上传归档或点击上方成功样例。</td></tr>
         </tbody>
       </table>
     </div>
+  </section>
+
+  <section class="card" style="margin-top:20px" id="rehearse-section">
+    <h2><span class="step-no">3</span>启动目录操作演练（挂载前预演）</h2>
+    <p class="sub">把 rootless 卷里的子目录挂给应用之前，先预演容器启动时的「进入 / 新建目录」序列：选一个历史转换包与包内挂载根，逐步填写相对路径和该步的非 root 容器 UID、主 GID、附加 GID；编号按包的目标映射（new_uid_map / new_gid_map）对齐后，用数字 POSIX ACL 与权限位逐级检查搜索权和建目录权。新建目录按 Linux 默认 ACL 与 setgid 规则推导权限与属组，供后续步骤继续使用；失败会指出第一个受阻路径与原因，后续步骤从已建成的目录状态继续。每次演练都重新流式读取包内目录元数据，以包的原始状态为起点。</p>
+
+    <div class="rh-grid">
+      <label class="field">
+        <span class="lab">历史转换包</span>
+        <select id="rh-package" class="rh-select"></select>
+      </label>
+      <label class="field">
+        <span class="lab">包内挂载根 <span class="hint">（选包后自动列出包内目录）</span></span>
+        <select id="rh-mount" class="rh-select"></select>
+      </label>
+    </div>
+
+    <div class="rh-btn-row">
+      <button class="btn btn-ghost btn-sm" id="rh-sample-btn" type="button">⚙ 生成演练样例包并填入样例步骤</button>
+      <button class="btn btn-ghost btn-sm" id="rh-add-step" type="button">＋ 添加步骤</button>
+      <button class="btn btn-primary btn-sm" id="rh-run" type="button" style="width:auto;padding-left:22px;padding-right:22px">开始演练</button>
+    </div>
+    <p class="note">操作列：进入 = 检查逐级搜索权；新建 = 逐级检查 + 对缺失层级按 mode/umask/默认 ACL/setgid 建目录。UID 必须非 root（≥1）。mode 与 umask 填八进制（如 0755、022），仅「新建」步骤使用。</p>
+
+    <div style="overflow-x:auto">
+      <table class="rh-steps">
+        <thead>
+          <tr><th>#</th><th>操作</th><th>相对路径（相对挂载根）</th><th>UID</th><th>主GID</th><th>附加GID(逗号)</th><th>mode</th><th>umask</th><th></th></tr>
+        </thead>
+        <tbody id="rh-steps-body"></tbody>
+      </table>
+    </div>
+
+    <div id="rh-result" class="panel" style="margin-top:14px"></div>
   </section>
 
   <section class="card usage" style="margin-top:20px">
@@ -473,7 +549,8 @@ sudo tar --numeric-owner --acls --xattrs -xzf rootless-volume-migrated.tar.gz -C
       const body = $("packages-body");
       const pkgs = data.packages || [];
       if (!pkgs.length) {
-        body.innerHTML = '<tr><td colspan="6" class="empty">还没有成功转换的包。上传归档或点击上方成功样例。</td></tr>';
+        body.innerHTML = '<tr><td colspan="7" class="empty">还没有成功转换的包。上传归档或点击上方成功样例。</td></tr>';
+        rhUpdatePackageSelect([]);
         return;
       }
       body.innerHTML = pkgs.map((p) => {
@@ -489,8 +566,11 @@ sudo tar --numeric-owner --acls --xattrs -xzf rootless-volume-migrated.tar.gz -C
           "<td class='mono muted'>" + p.job_id.slice(0, 8) + "</td>" +
           "<td><a class='btn btn-ghost btn-sm' href='" + p.download_url +
             "' download='" + escapeHtml(p.download_filename || "") + "'>下载</a></td>" +
+          "<td><button class='btn btn-ghost btn-sm' type='button' " +
+            "onclick='rhPickPackage(\"" + p.job_id + "\")'>演练</button></td>" +
           "</tr>";
       }).join("");
+      rhUpdatePackageSelect(pkgs);
     } catch (e) { /* history is non-critical */ }
   }
 
@@ -562,6 +642,323 @@ sudo tar --numeric-owner --acls --xattrs -xzf rootless-volume-migrated.tar.gz -C
   $("upload-form").addEventListener("submit", submitUpload);
   $("sample-success-btn").addEventListener("click", () => createSample("success"));
   $("sample-reject-btn").addEventListener("click", () => createSample("reject"));
+
+  // ---------------- startup directory rehearsal ----------------
+  let rhSteps = [];
+  let rhDirsLoadedFor = null;
+
+  function rhUpdatePackageSelect(pkgs) {
+    const sel = $("rh-package");
+    const prev = sel.value;
+    if (!pkgs.length) {
+      sel.innerHTML = '<option value="">（暂无已发布包，可先点下方生成演练样例包）</option>';
+      sel.value = "";
+      return;
+    }
+    sel.innerHTML = pkgs.map((p) =>
+      '<option value="' + p.job_id + '">' +
+      escapeHtml(p.source_filename || p.kind || p.job_id) +
+      "（" + p.job_id.slice(0, 8) + "）</option>"
+    ).join("");
+    if (prev && pkgs.some((p) => p.job_id === prev)) sel.value = prev;
+    if (sel.value && sel.value !== rhDirsLoadedFor) rhLoadDirs();
+  }
+
+  window.rhPickPackage = function (jobId) {
+    const sel = $("rh-package");
+    if ([...sel.options].some((o) => o.value === jobId)) {
+      sel.value = jobId;
+      rhLoadDirs();
+      $("rehearse-section").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
+  async function rhLoadDirs() {
+    const jobId = $("rh-package").value;
+    const mountSel = $("rh-mount");
+    if (!jobId) { mountSel.innerHTML = '<option value="">（先选择转换包）</option>'; return; }
+    mountSel.innerHTML = '<option value="">（读取包内目录…）</option>';
+    try {
+      const resp = await fetch("/api/packages/" + encodeURIComponent(jobId) + "/dirs");
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.message || ("HTTP " + resp.status));
+      rhDirsLoadedFor = jobId;
+      const dirs = data.dirs || [];
+      if (!dirs.length) {
+        mountSel.innerHTML = '<option value="">（包内没有目录成员）</option>';
+        return;
+      }
+      mountSel.innerHTML = dirs.map((d) =>
+        '<option value="' + escapeHtml(d.path) + '">' + escapeHtml(d.path) +
+        "　" + d.mode + " " + d.uid + ":" + d.gid +
+        (d.setgid ? " setgid" : "") + (d.has_default_acl ? " 默认ACL" : "") +
+        (d.has_access_acl ? " ACL" : "") + "</option>"
+      ).join("");
+      const prefer = dirs.find((d) => d.path === "data") || dirs[0];
+      mountSel.value = prefer.path;
+      if (data.truncated) toast("包内目录较多，仅列出前 " + dirs.length + " 条");
+    } catch (e) {
+      mountSel.innerHTML = '<option value="">（读取失败）</option>';
+      toast("读取包内目录失败：" + e.message);
+    }
+  }
+
+  function rhNewStep() {
+    return { op: "enter", path: "", uid: "1", gid: "1", sup: "", mode: "0755", umask: "022" };
+  }
+
+  function rhRenderSteps() {
+    const body = $("rh-steps-body");
+    if (!rhSteps.length) {
+      body.innerHTML = '<tr><td colspan="9" class="empty">还没有步骤。点「＋ 添加步骤」或「生成演练样例包并填入样例步骤」。</td></tr>';
+      return;
+    }
+    body.innerHTML = rhSteps.map((s, i) => {
+      const mkdir = s.op === "mkdir";
+      return "<tr>" +
+        '<td class="idx">' + (i + 1) + "</td>" +
+        '<td><select data-i="' + i + '" data-f="op">' +
+          '<option value="enter"' + (mkdir ? "" : " selected") + ">进入</option>" +
+          '<option value="mkdir"' + (mkdir ? " selected" : "") + ">新建</option>" +
+        "</select></td>" +
+        '<td><input data-i="' + i + '" data-f="path" value="' + escapeHtml(s.path) + '" placeholder="app/logs" style="min-width:180px"></td>' +
+        '<td><input data-i="' + i + '" data-f="uid" value="' + escapeHtml(s.uid) + '" size="4"></td>' +
+        '<td><input data-i="' + i + '" data-f="gid" value="' + escapeHtml(s.gid) + '" size="4"></td>' +
+        '<td><input data-i="' + i + '" data-f="sup" value="' + escapeHtml(s.sup) + '" placeholder="6,7" size="7"></td>' +
+        '<td><input data-i="' + i + '" data-f="mode" value="' + escapeHtml(s.mode) + '" size="5"' + (mkdir ? "" : " disabled") + "></td>" +
+        '<td><input data-i="' + i + '" data-f="umask" value="' + escapeHtml(s.umask) + '" size="5"' + (mkdir ? "" : " disabled") + "></td>" +
+        "<td style='white-space:nowrap'>" +
+          '<button class="rh-icon-btn" type="button" data-act="up" data-i="' + i + '"' + (i === 0 ? " disabled" : "") + ">↑</button>" +
+          '<button class="rh-icon-btn" type="button" data-act="down" data-i="' + i + '"' + (i === rhSteps.length - 1 ? " disabled" : "") + ">↓</button>" +
+          '<button class="rh-icon-btn" type="button" data-act="del" data-i="' + i + '">✕</button>' +
+        "</td></tr>";
+    }).join("");
+  }
+
+  $("rh-steps-body").addEventListener("input", (ev) => {
+    const t = ev.target;
+    const i = Number(t.getAttribute("data-i"));
+    const f = t.getAttribute("data-f");
+    if (!Number.isInteger(i) || !f || !rhSteps[i]) return;
+    rhSteps[i][f] = t.value;
+  });
+  $("rh-steps-body").addEventListener("change", (ev) => {
+    const t = ev.target;
+    if (t.getAttribute("data-f") === "op") rhRenderSteps();  // toggle mode/umask
+  });
+  $("rh-steps-body").addEventListener("click", (ev) => {
+    const t = ev.target.closest("button[data-act]");
+    if (!t) return;
+    const i = Number(t.getAttribute("data-i"));
+    const act = t.getAttribute("data-act");
+    if (act === "del") rhSteps.splice(i, 1);
+    else if (act === "up" && i > 0) [rhSteps[i - 1], rhSteps[i]] = [rhSteps[i], rhSteps[i - 1]];
+    else if (act === "down" && i < rhSteps.length - 1) [rhSteps[i + 1], rhSteps[i]] = [rhSteps[i], rhSteps[i + 1]];
+    rhRenderSteps();
+  });
+
+  $("rh-add-step").addEventListener("click", () => {
+    rhSteps.push(rhNewStep());
+    rhRenderSteps();
+  });
+  $("rh-package").addEventListener("change", () => { rhDirsLoadedFor = null; rhLoadDirs(); });
+
+  async function rhWaitJob(jobId, timeoutMs) {
+    const deadline = Date.now() + (timeoutMs || 60000);
+    while (Date.now() < deadline) {
+      const resp = await fetch("/api/jobs/" + encodeURIComponent(jobId));
+      const job = await resp.json();
+      if (job.status === "succeeded") return job;
+      if (job.status === "failed") throw new Error((job.error || {}).message || "样例包任务失败");
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    throw new Error("等待样例包转换超时");
+  }
+
+  $("rh-sample-btn").addEventListener("click", async () => {
+    const btn = $("rh-sample-btn");
+    btn.disabled = true;
+    try {
+      toast("正在生成演练样例包…");
+      const resp = await fetch("/api/samples?kind=rehearse", { method: "POST" });
+      const created = await resp.json();
+      if (!resp.ok) throw new Error(created.message || ("HTTP " + resp.status));
+      await rhWaitJob(created.job_id);
+      await loadPackages();
+      const sel = $("rh-package");
+      sel.value = created.job_id;
+      rhDirsLoadedFor = null;
+      await rhLoadDirs();
+      const planResp = await fetch("/api/rehearsals/sample-plan");
+      const plan = await planResp.json();
+      $("rh-mount").value = plan.mount_root;
+      rhSteps = plan.steps.map((s) => ({
+        op: s.op, path: s.path, uid: String(s.uid), gid: String(s.gid),
+        sup: (s.supplementary_gids || []).join(","),
+        mode: s.mode || "0755", umask: s.umask || "022",
+      }));
+      rhRenderSteps();
+      const panel = $("rh-result");
+      panel.className = "panel show running";
+      panel.innerHTML = "<p style='margin:0 0 6px'><b>样例步骤已填入</b>（包 sample-rehearse.tar.gz，挂载根 " +
+        escapeHtml(plan.mount_root) + "）。要点：</p><ul style='margin:0;padding-left:20px;font-size:13px'>" +
+        (plan.notes || []).map((n) => "<li>" + escapeHtml(n) + "</li>").join("") +
+        "</ul><p class='note'>点击「开始演练」查看逐级检查结果。</p>";
+      toast("样例包已就绪，步骤已填入");
+      $("rehearse-section").scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (e) {
+      toast("生成演练样例失败：" + e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  function rhParseSup(text) {
+    return String(text || "").split(/[,\s]+/).filter(Boolean).map((x) => {
+      const n = Number(x);
+      if (!Number.isInteger(n) || n < 0) throw new Error("附加 GID 含非负整数以外的内容：" + x);
+      return n;
+    });
+  }
+
+  function rhCredText(c) {
+    let t = "uid " + c.uid + "→" + c.outer_uid + "，gid " + c.gid + "→" + c.outer_gid;
+    const sup = c.supplementary_gids || [];
+    const osup = c.outer_supplementary_gids || [];
+    if (sup.length) t += "，附加 " + sup.map((s, i) => s + "→" + osup[i]).join(", ");
+    return t;
+  }
+
+  function rhNodeBrief(node) {
+    if (!node) return "";
+    let h = '<div class="meta">目录 ' + escapeHtml(node.path) + "：属主 " + node.uid + ":" + node.gid +
+      "，权限 " + node.mode + (node.setgid ? "（setgid）" : "") + "</div>";
+    if (node.acl_access) h += '<pre class="rh-acl-pre">访问 ACL:\n' + escapeHtml(node.acl_access) + "</pre>";
+    return h;
+  }
+
+  function rhFailureHtml(f) {
+    if (!f) return "";
+    return '<div class="rh-fail-box"><b>受阻：</b><span class="mono">' + escapeHtml(f.path) + "</span><br>" +
+      escapeHtml(f.reason) +
+      (f.need ? '<div class="meta">需要 ' + escapeHtml(f.need) +
+        (f.via_label ? "；判定来源 " + escapeHtml(f.via_label) : "") +
+        (f.granted ? "；实有 " + escapeHtml(f.granted) : "") + "</div>" : "") +
+      rhNodeBrief(f.node) + "</div>";
+  }
+
+  function rhRenderResult(result) {
+    const panel = $("rh-result");
+    panel.classList.add("show");
+    const st = result.stats || {};
+    let html;
+    if (result.ok) {
+      panel.className = "panel show success";
+      html = '<div class="rh-banner ok">✓ 全部 ' + st.steps + " 步通过（新建目录 " +
+        st.created_dirs + " 个）</div>";
+    } else {
+      panel.className = "panel show failed";
+      const ff = result.first_failure || {};
+      html = '<div class="rh-banner bad">✗ 未通过：第 ' + (ff.step_index + 1) + " 步首次受阻（共 " +
+        st.steps + " 步，通过 " + st.steps_ok + " 步）</div>" + rhFailureHtml(ff);
+    }
+    html += '<p class="note">' + escapeHtml(result.id_alignment || "") +
+      "　扫描包成员 " + st.members + " 个（目录 " + st.archive_dirs + " / 文件 " + st.archive_files +
+      "）；本次演练从包的原始目录状态开始。</p>";
+
+    html += result.steps.map((s) => {
+      const no = s.index + 1;
+      let block = '<div class="rh-step-block"><div class="rh-step-head ' + (s.ok ? "ok" : "bad") + '">' +
+        '<span class="op">#' + no + " " + (s.op === "mkdir" ? "新建" : "进入") + "</span>" +
+        '<span class="mono">' + escapeHtml(s.abs_path || s.path || "(挂载根)") + "</span>" +
+        '<span class="muted mono">' + escapeHtml(rhCredText(s.creds || {})) + "</span>" +
+        "<span class='badge " + (s.ok ? "succeeded" : "failed") + "'>" + (s.ok ? "通过" : "受阻") + "</span>" +
+        (s.already_existed ? '<span class="muted">（目标已存在，未新建）</span>' : "") +
+        "</div>";
+      if ((s.levels || []).length) {
+        block += '<table class="rh-levels"><thead><tr><th>路径</th><th>检查</th><th>需要</th>' +
+          "<th>判定来源</th><th>实有</th><th>结果</th></tr></thead><tbody>" +
+          s.levels.map((lv) =>
+            "<tr><td class='mono'>" + escapeHtml(lv.path) + "</td>" +
+            "<td>" + (lv.check === "mkdir_in_parent" ? "父目录建目录" : "搜索") + "</td>" +
+            "<td class='mono'>" + escapeHtml(lv.need) + "</td>" +
+            "<td>" + escapeHtml(lv.via_label || lv.via || "") + "</td>" +
+            "<td class='mono'>" + escapeHtml(lv.granted || "") + "</td>" +
+            '<td class="' + (lv.ok ? "lv-ok" : "lv-bad") + '">' + (lv.ok ? "✓" : "✗") + "</td></tr>"
+          ).join("") + "</tbody></table>";
+      }
+      (s.created || []).forEach((c) => {
+        block += '<div class="rh-created">新建 <b class="mono">' + escapeHtml(c.path) + "</b>：" +
+          "属主 " + c.uid + ":" + c.gid + "，权限 " + c.mode +
+          (c.setgid ? '<span class="tag-setgid">setgid</span>' : "") +
+          (c.acl_access ? '<span class="tag-acl">继承 ACL</span>' : "") +
+          "<ul style='margin:4px 0;padding-left:18px'>" +
+          (c.notes || []).map((n) => "<li>" + escapeHtml(n) + "</li>").join("") + "</ul>" +
+          (c.acl_access ? '<pre class="rh-acl-pre">访问 ACL:\n' + escapeHtml(c.acl_access) + "</pre>" : "") +
+          (c.acl_default ? '<pre class="rh-acl-pre">默认 ACL:\n' + escapeHtml(c.acl_default) + "</pre>" : "") +
+          "</div>";
+      });
+      if (!s.ok) block += rhFailureHtml(s.failure);
+      return block + "</div>";
+    }).join("");
+
+    if ((result.created_dirs || []).length) {
+      html += '<p class="note">演练结束时已建成的目录（仅本次演练内有效，重跑会从包的原始状态重新开始）：' +
+        result.created_dirs.map((d) => '<span class="mono">' + escapeHtml(d.path) + "（" + d.mode + "）</span>").join("、") +
+        "</p>";
+    }
+    panel.innerHTML = html;
+  }
+
+  $("rh-run").addEventListener("click", async () => {
+    const panel = $("rh-result");
+    const jobId = $("rh-package").value;
+    const mountRoot = $("rh-mount").value;
+    if (!jobId) { toast("请先选择历史转换包"); return; }
+    if (!mountRoot) { toast("请先选择包内挂载根"); return; }
+    if (!rhSteps.length) { toast("请至少添加一步"); return; }
+    let steps;
+    try {
+      steps = rhSteps.map((s) => {
+        const uid = Number(s.uid), gid = Number(s.gid);
+        if (!Number.isInteger(uid) || uid < 1) throw new Error("UID 必须是 ≥1 的整数（非 root）：" + s.uid);
+        if (!Number.isInteger(gid) || gid < 0) throw new Error("主 GID 必须是 ≥0 的整数：" + s.gid);
+        return {
+          op: s.op, path: s.path.trim(), uid, gid,
+          supplementary_gids: rhParseSup(s.sup),
+          mode: s.mode.trim() || "0777", umask: s.umask.trim() || "022",
+        };
+      });
+    } catch (e) { toast(e.message); return; }
+
+    $("rh-run").disabled = true;
+    panel.className = "panel show running";
+    panel.innerHTML = '<span class="spin"></span> 正在流式读取包内目录元数据并逐步演练…';
+    try {
+      const resp = await fetch("/api/rehearsals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ job_id: jobId, mount_root: mountRoot, steps }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        panel.className = "panel show failed";
+        panel.innerHTML = '<div class="rh-banner bad">演练请求被拒绝</div><p class="err-msg">' +
+          escapeHtml(data.message || ("HTTP " + resp.status)) + "</p>";
+        return;
+      }
+      rhRenderResult(data);
+    } catch (e) {
+      panel.className = "panel show failed";
+      panel.innerHTML = '<div class="rh-banner bad">演练请求失败</div><p class="err-msg">' +
+        escapeHtml(e.message) + "</p>";
+    } finally {
+      $("rh-run").disabled = false;
+    }
+  });
+
+  rhSteps.push(rhNewStep());
+  rhRenderSteps();
 
   loadPackages();
   // Periodically refresh history in case another client published a package.

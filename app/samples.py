@@ -288,4 +288,136 @@ def build_sample(bundle_dir: str | Path, kind: str) -> SampleBundle:
         return build_success_sample(bundle_dir)
     if kind == "reject":
         return build_reject_sample(bundle_dir)
+    if kind == "rehearse":
+        return build_rehearsal_sample(bundle_dir)
     raise ValueError(f"unknown sample kind: {kind!r}")
+
+
+# ---------------------------------------------------------------------------
+# Rehearsal sample: a package shaped for the startup-directory dry run
+# ---------------------------------------------------------------------------
+#
+# Converted with the same SAMPLE_MAPS, so in the published package (new-host
+# outer space) the interesting identities are:
+#   owner uid 200000 / gid 300000            (container inner 1 / 1)
+#   named user 200001 in ACLs                (container inner 2)
+#   owning gid of data/shared 300004         (container inner 5)
+#   named group 300005 in ACLs               (container inner 6)
+#   data/locked owner 200001:200001          (container inner 2)
+#
+# The tree is built so that permissions *inherited* by a directory created in
+# one step decide the outcome of the next step:
+#   data/shared  setgid + default ACL (named user 200001:rwx, named group
+#                300005:r-x) -> a mkdir below it inherits the ACL and the
+#                group, which then lets uid 2 create one level deeper and
+#                lets a process with supplementary gid 6 search but not write.
+
+
+def _acl_access_shared() -> str:
+    return (
+        "user::rwx\n"
+        "user:100001:r-x\n"   # inner 2 -> new uid 200001: may search, not write
+        "group::r-x\n"
+        "group:100005:r-x\n"  # inner 6 -> new gid 300005: search only
+        "mask::rwx\n"
+        "other::---\n"
+    )
+
+
+def _acl_default_shared() -> str:
+    return (
+        "user::rwx\n"
+        "user:100001:rwx\n"   # inner 2 -> new uid 200001: full access one level down
+        "group::r-x\n"
+        "group:100005:r-x\n"  # inner 6 -> new gid 300005: search only
+        "mask::rwx\n"
+        "other::---\n"
+    )
+
+
+def build_rehearsal_sample(bundle_dir: str | Path) -> SampleBundle:
+    """Build a package tailored for the startup-directory rehearsal demo."""
+    bundle_dir = Path(bundle_dir)
+    bundle_dir.mkdir(parents=True, exist_ok=True)
+    maps_dir = bundle_dir / "maps"
+    maps_dir.mkdir(exist_ok=True)
+    for label, text in SAMPLE_MAPS.items():
+        (maps_dir / f"{label}.map").write_text(text, encoding="utf-8")
+
+    archive_path = bundle_dir / "sample-rehearse.tar.gz"
+    with tarfile.open(archive_path, mode="w:gz", format=tarfile.PAX_FORMAT) as tf:
+        _add_dir(tf, "data", 100000, 100000, 0o755)
+        _add_dir(
+            tf,
+            "data/app",
+            100000,
+            100000,
+            0o750,
+            pax={"SCHILY.acl.access": _acl_access_dir()},
+        )
+        _add_file(
+            tf,
+            "data/app/seed.txt",
+            100000,
+            100000,
+            0o640,
+            b"seed config for the rehearsal sample\n",
+        )
+        _add_dir(
+            tf,
+            "data/shared",
+            100000,
+            100004,  # owning group inner 5 -> new gid 300004
+            0o2750,  # setgid: children inherit the group and the bit
+            pax={
+                "SCHILY.acl.access": _acl_access_shared(),
+                "SCHILY.acl.default": _acl_default_shared(),
+            },
+        )
+        _add_dir(tf, "data/locked", 100001, 100001, 0o700)
+
+    return SampleBundle(
+        kind="rehearse",
+        archive_path=archive_path,
+        source_filename="sample-rehearse.tar.gz",
+        maps=dict(SAMPLE_MAPS),
+    )
+
+
+#: Step plan matching the rehearsal sample package (container-inner ids).
+#: Steps 4-6 only behave as intended because of what steps 3-4 inherited.
+REHEARSAL_SAMPLE_PLAN: dict = {
+    "mount_root": "data",
+    "summary": (
+        "演练样例包（sample-rehearse）：data/shared 带 setgid 与默认 ACL"
+        "（命名用户 容器内2:rwx、命名组 容器内6:r-x）。第 3 步新建的目录会"
+        "继承这套 ACL 与属组，第 4 步正是靠继承来的命名用户条目才能继续"
+        "往下建；第 5/6 步展示附加 gid 命中命名组只能搜索、不能新建。"
+    ),
+    "steps": [
+        {"op": "enter", "path": "app", "uid": 1, "gid": 1,
+         "supplementary_gids": []},
+        {"op": "mkdir", "path": "app/logs", "uid": 1, "gid": 1,
+         "supplementary_gids": [], "mode": "0755", "umask": "022"},
+        {"op": "mkdir", "path": "shared/team", "uid": 1, "gid": 1,
+         "supplementary_gids": [], "mode": "0770", "umask": "027"},
+        {"op": "mkdir", "path": "shared/team/docs", "uid": 2, "gid": 2,
+         "supplementary_gids": [], "mode": "0755", "umask": "022"},
+        {"op": "enter", "path": "shared/team/docs", "uid": 9, "gid": 9,
+         "supplementary_gids": [6]},
+        {"op": "mkdir", "path": "shared/team/docs/deep", "uid": 9, "gid": 9,
+         "supplementary_gids": [6], "mode": "0755", "umask": "022"},
+        {"op": "enter", "path": "locked", "uid": 1, "gid": 1,
+         "supplementary_gids": []},
+        {"op": "mkdir", "path": "app/logs/2026", "uid": 1, "gid": 1,
+         "supplementary_gids": [], "mode": "0700", "umask": "077"},
+    ],
+    "notes": [
+        "第 3 步：父目录 data/shared 有默认 ACL，umask 027 不生效；新目录继承默认 ACL，属组随 setgid 变为容器内 5。",
+        "第 4 步：容器内 uid 2 之所以能在 shared/team 下继续建目录，靠的是第 3 步继承来的命名用户 ACL user:200001:rwx。",
+        "第 5 步：附加 gid 6 命中继承来的命名组 group:300005:r-x，可以搜索进入。",
+        "第 6 步：同一身份只有 r-x、没有 w，新建被拒绝 —— 这是本组步骤的第一个受阻点。",
+        "第 7 步：data/locked 属主是容器内 uid 2、权限 0700，uid 1 作为其他人 --- 被拒。",
+        "第 8 步：父目录无默认 ACL，mode 0700 & ~umask 077 = 0700，展示 umask 生效路径。",
+    ],
+}

@@ -101,6 +101,11 @@ def tar_members(data: bytes) -> dict[str, tarfile.TarInfo]:
         return {m.name: m for m in tf}
 
 
+def json_body(payload: dict) -> tuple[bytes, dict[str, str]]:
+    return (json.dumps(payload).encode("utf-8"),
+            {"Content-Type": "application/json"})
+
+
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -124,7 +129,8 @@ def main() -> int:
     status, _h, page = http_request(base, "GET", "/")
     page_text = page.decode("utf-8", "replace")
     check("index page served", status == 200 and "Rootless" in page_text
-          and "uid_map" in page_text and "sample-success-btn" in page_text)
+          and "uid_map" in page_text and "sample-success-btn" in page_text
+          and "rehearse-section" in page_text)
 
     # ---- success sample
     created = create_sample(base, "success")
@@ -187,6 +193,55 @@ def main() -> int:
           overview_status == 200 and any(p["job_id"] == created["job_id"] for p in overview["packages"]))
     check("latest pointer stays on success job",
           overview.get("latest_job_id") == created["job_id"], str(overview.get("latest_job_id")))
+
+    # ---- startup-directory rehearsal on the dedicated sample package
+    created_reh = create_sample(base, "rehearse")
+    job_reh = poll_job(base, created_reh["job_id"], timeout=30)
+    check("rehearse sample package converts", job_reh["status"] == "succeeded",
+          json.dumps(job_reh.get("error"), ensure_ascii=False)[:200])
+    reh_id = created_reh["job_id"]
+
+    status, _h, dirs_body = http_request(base, "GET", f"/api/packages/{reh_id}/dirs")
+    dirs = {}
+    if status == 200:
+        dirs = {d["path"]: d for d in json.loads(dirs_body.decode())["dirs"]}
+    shared = dirs.get("data/shared", {})
+    check("dirs endpoint streams package metadata (setgid + default ACL)",
+          shared.get("setgid") is True and shared.get("has_default_acl") is True
+          and shared.get("mode") == "2750", json.dumps(shared))
+
+    status, _h, plan_body = http_request(base, "GET", "/api/rehearsals/sample-plan")
+    plan = json.loads(plan_body.decode()) if status == 200 else {}
+    check("rehearsal sample plan served",
+          plan.get("mount_root") == "data" and len(plan.get("steps", [])) == 8)
+
+    if plan.get("steps"):
+        body, headers = json_body(
+            {"job_id": reh_id, "mount_root": plan["mount_root"], "steps": plan["steps"]})
+        status, _h, resp_body = http_request(base, "POST", "/api/rehearsals", body, headers)
+        result = json.loads(resp_body.decode()) if status == 200 else {}
+        outcomes = [s["ok"] for s in result.get("steps", [])]
+        check("rehearsal step outcomes follow the inheritance chain",
+              outcomes == [True, True, True, True, True, False, False, True],
+              str(outcomes))
+        steps = result.get("steps", [])
+        team = steps[2]["created"][0] if len(steps) > 2 and steps[2]["created"] else {}
+        check("created dir inherits default ACL + setgid (mode 2770, gid 300004)",
+              team.get("mode") == "2770" and team.get("gid") == 300004,
+              f"mode={team.get('mode')} gid={team.get('gid')}")
+        ff = result.get("first_failure") or {}
+        check("first blocked path is step 6 mkdir (need wx, named group r-x)",
+              ff.get("step_index") == 5 and ff.get("need") == "wx"
+              and ff.get("path") == "data/shared/team/docs/deep"
+              and ff.get("via") == "named_group:300005",
+              json.dumps(ff, ensure_ascii=False)[:200])
+        # A rerun must start from the package's original directory state.
+        status, _h, resp2 = http_request(base, "POST", "/api/rehearsals", body, headers)
+        result2 = json.loads(resp2.decode()) if status == 200 else {}
+        team2 = (result2.get("steps") or [{}, {}, {}])[2].get("created") or []
+        check("rerun starts from original package state (dir re-created)",
+              (result2.get("first_failure") or {}).get("step_index") == 5
+              and bool(team2) and team2[0].get("path") == "data/shared/team")
 
     # ---- optional real GNU tar fixture upload
     if args.real_archive:
